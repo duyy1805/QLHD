@@ -236,7 +236,7 @@ function createCraneDemoLocationCallback(testpoolPromise) {
                         WHERE ID_PhieuXuatBTP=@OrderID AND ID_TheKhoKienBTP=@PackageID;
                         IF NOT EXISTS (SELECT 1 FROM dbo.CraneWmsOutboundPallet
                             WHERE ID_PhieuXuatBTP=@OrderID AND Status='WAITING_RETURN')
-                        UPDATE dbo.CraneWmsOutbound SET Status='COMPLETE', UpdatedAt=SYSUTCDATETIME()
+                        UPDATE dbo.CraneWmsOutbound SET Status='COMPLETE', UpdatedAt=SYSDATETIME()
                             WHERE ID_PhieuXuatBTP=@OrderID;`);
             await transaction.commit();
             finished = true;

@@ -1015,7 +1015,7 @@ router.post('/wms/location-callback', checkApiKey, async (req, res) => {
                         ReturnLocationID=@LocationID WHERE ID_PhieuXuatBTP=@OrderID AND ID_TheKhoKienBTP=@PackageID;
                         IF NOT EXISTS (SELECT 1 FROM dbo.CraneWmsOutboundPallet
                             WHERE ID_PhieuXuatBTP=@OrderID AND Status='WAITING_RETURN')
-                        UPDATE dbo.CraneWmsOutbound SET Status='COMPLETE', UpdatedAt=SYSUTCDATETIME()
+                        UPDATE dbo.CraneWmsOutbound SET Status='COMPLETE', UpdatedAt=SYSDATETIME()
                             WHERE ID_PhieuXuatBTP=@OrderID;`);
             await transaction.commit();
             transactionFinished = true;
@@ -1293,7 +1293,7 @@ router.post('/wms/outbound-callback', checkApiKey, async (req, res) => {
         }
         if (craneOrder && status === 'FAILED') {
             await new sql.Request(transaction).input('OrderID', sql.Int, idPhieuXuat)
-                .query(`UPDATE dbo.CraneWmsOutbound SET Status='FAILED_RETRY', UpdatedAt=SYSUTCDATETIME()
+                .query(`UPDATE dbo.CraneWmsOutbound SET Status='FAILED_RETRY', UpdatedAt=SYSDATETIME()
                         WHERE ID_PhieuXuatBTP=@OrderID;
                         UPDATE dbo.CraneWmsOutboundPallet SET Status='FAILED_RETRY'
                         WHERE ID_PhieuXuatBTP=@OrderID AND Status='WAITING_WMS'`);
@@ -1510,7 +1510,7 @@ router.post('/wms/outbound-callback', checkApiKey, async (req, res) => {
                 .input('CallbackJson', sql.NVarChar(sql.MAX), callbackFingerprint)
                 .input('NextStatus', sql.VarChar(24), waitingReturn ? 'WAITING_RETURN' : 'COMPLETE')
                 .query(`UPDATE dbo.CraneWmsOutbound SET Status=@NextStatus, CallbackJson=@CallbackJson,
-                        UpdatedAt=SYSUTCDATETIME() WHERE ID_PhieuXuatBTP=@OrderID`);
+                        UpdatedAt=SYSDATETIME() WHERE ID_PhieuXuatBTP=@OrderID`);
         }
 
         await transaction.commit();

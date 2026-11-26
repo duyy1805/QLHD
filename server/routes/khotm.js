@@ -2475,7 +2475,7 @@ router.post('/btp/cau-truc/orders/:id/retry-mock', async (req, res) => {
       return res.status(409).json({ message: 'Phiếu đã có kết quả xuất WMS' });
     await pool.request().input('OrderID', sql.Int, id)
       .query(`UPDATE dbo.CraneWmsOutbound SET DispatchStatus='PENDING',
-              UpdatedAt=SYSUTCDATETIME() WHERE ID_PhieuXuatBTP=@OrderID`);
+              UpdatedAt=SYSDATETIME() WHERE ID_PhieuXuatBTP=@OrderID`);
     await craneWms.dispatchMock(pool, id);
     return res.json({ ok: true, dispatchStatus: 'MOCKED' });
   } catch (error) { return res.status(500).json({ message: error.message }); }

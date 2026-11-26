@@ -8,6 +8,7 @@ const config = {
     connectionTimeout: Number(process.env.DB_CONNECTION_TIMEOUT_MS || 30000),
     requestTimeout: Number(process.env.DB_REQUEST_TIMEOUT_MS || 30000),
     options: {
+        useUTC: false,
         encrypt: true, // Nếu sử dụng Azure, cần bật
         trustedConnection: process.env.DB_TRUSTED_CONNECTION === 'true',
         enableArithAbort: process.env.DB_ENABLE_ARITHABORT === 'true',

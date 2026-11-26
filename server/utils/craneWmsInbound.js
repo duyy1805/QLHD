@@ -270,11 +270,11 @@ async function status(pool, orderID) {
 async function dispatch(pool, orderID, post = axios.post) {
     const claimed = await pool.request().input('OrderID', sql.Int, orderID)
         .query(`UPDATE dbo.CraneWmsInbound SET DispatchStatus='SENDING',
-                    DispatchAttempts=DispatchAttempts+1, DispatchError=NULL, UpdatedAt=SYSUTCDATETIME()
+                    DispatchAttempts=DispatchAttempts+1, DispatchError=NULL, UpdatedAt=SYSDATETIME()
                 OUTPUT inserted.RequestJson
                 WHERE ID_PhieuNhapBTP=@OrderID AND
                       (DispatchStatus IN ('PENDING','FAILED') OR
-                       (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSUTCDATETIME())))`);
+                       (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSDATETIME())))`);
     if (!claimed.recordset.length) return status(pool, orderID);
 
     let responseStatus = null;
@@ -292,7 +292,7 @@ async function dispatch(pool, orderID, post = axios.post) {
                 if (!pallet.date) pallet.date = fallbackDate;
                 await pool.request().input('OrderID', sql.Int, orderID)
                     .input('Payload', sql.NVarChar(sql.MAX), JSON.stringify(payload))
-                    .query(`UPDATE dbo.CraneWmsInbound SET RequestJson=@Payload,UpdatedAt=SYSUTCDATETIME()
+                    .query(`UPDATE dbo.CraneWmsInbound SET RequestJson=@Payload,UpdatedAt=SYSDATETIME()
                             WHERE ID_PhieuNhapBTP=@OrderID AND DispatchStatus='SENDING'`);
                 const response = await post(process.env.WMS_INBOUND_URL || DEFAULT_URL,
                     { ...payload, pallets: [pallet] }, {
@@ -316,8 +316,8 @@ async function dispatch(pool, orderID, post = axios.post) {
         .input('DispatchError', sql.NVarChar(1000), dispatchError)
         .query(`UPDATE dbo.CraneWmsInbound SET DispatchStatus=@NextStatus,
                     ResponseStatus=@ResponseStatus, DispatchError=@DispatchError,
-                    SentAt=CASE WHEN @NextStatus='SENT' THEN SYSUTCDATETIME() ELSE SentAt END,
-                    UpdatedAt=SYSUTCDATETIME()
+                    SentAt=CASE WHEN @NextStatus='SENT' THEN SYSDATETIME() ELSE SentAt END,
+                    UpdatedAt=SYSDATETIME()
                 WHERE ID_PhieuNhapBTP=@OrderID AND DispatchStatus='SENDING'`);
     return status(pool, orderID);
 }
@@ -335,8 +335,8 @@ async function packageStatus(pool, orderID, packageID) {
 async function refreshAggregate(pool, orderID) {
     await pool.request().input('OrderID', sql.Int, orderID).query(`
         UPDATE p SET DispatchStatus=s.NextStatus,DispatchAttempts=s.Attempts,
-            DispatchError=s.LastError,UpdatedAt=SYSUTCDATETIME(),
-            SentAt=CASE WHEN s.NextStatus='SENT' THEN COALESCE(p.SentAt,SYSUTCDATETIME()) ELSE p.SentAt END
+            DispatchError=s.LastError,UpdatedAt=SYSDATETIME(),
+            SentAt=CASE WHEN s.NextStatus='SENT' THEN COALESCE(p.SentAt,SYSDATETIME()) ELSE p.SentAt END
         FROM dbo.CraneWmsInbound p
         CROSS APPLY (SELECT
             CASE WHEN SUM(CASE WHEN c.DispatchStatus='FAILED' THEN 1 ELSE 0 END)>0 THEN 'FAILED'
@@ -352,11 +352,11 @@ async function dispatchPackage(pool, orderID, packageID, post = axios.post) {
     const claimed = await pool.request().input('OrderID', sql.Int, orderID)
         .input('PackageID', sql.Int, packageID).query(`
             UPDATE dbo.CraneWmsInboundPackage SET DispatchStatus='SENDING',
-                DispatchAttempts=DispatchAttempts+1,DispatchError=NULL,UpdatedAt=SYSUTCDATETIME()
+                DispatchAttempts=DispatchAttempts+1,DispatchError=NULL,UpdatedAt=SYSDATETIME()
             OUTPUT inserted.RequestJson,inserted.PalletID
             WHERE ID_PhieuNhapBTP=@OrderID AND ID_TheKhoKienBTP=@PackageID AND
                 (DispatchStatus IN ('PENDING','FAILED') OR
-                 (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSUTCDATETIME())))`);
+                 (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSDATETIME())))`);
     if (!claimed.recordset.length) return packageStatus(pool, orderID, packageID);
     const row = claimed.recordset[0];
     let responseStatus = null;
@@ -371,7 +371,7 @@ async function dispatchPackage(pool, orderID, packageID, post = axios.post) {
         await pool.request().input('OrderID', sql.Int, orderID)
             .input('PackageID', sql.Int, packageID)
             .input('Payload', sql.NVarChar(sql.MAX), JSON.stringify(payload))
-            .query(`UPDATE dbo.CraneWmsInboundPackage SET RequestJson=@Payload,UpdatedAt=SYSUTCDATETIME()
+            .query(`UPDATE dbo.CraneWmsInboundPackage SET RequestJson=@Payload,UpdatedAt=SYSDATETIME()
                     WHERE ID_PhieuNhapBTP=@OrderID AND ID_TheKhoKienBTP=@PackageID AND DispatchStatus='SENDING'`);
         const response = await post(process.env.WMS_INBOUND_URL || DEFAULT_URL,
             payload, { timeout: 10000,
@@ -387,8 +387,8 @@ async function dispatchPackage(pool, orderID, packageID, post = axios.post) {
         .input('ResponseStatus', sql.Int, responseStatus).input('DispatchError', sql.NVarChar(1000), dispatchError).query(`
             UPDATE dbo.CraneWmsInboundPackage SET DispatchStatus=@NextStatus,
                 ResponseStatus=@ResponseStatus,DispatchError=@DispatchError,
-                SentAt=CASE WHEN @NextStatus='SENT' THEN SYSUTCDATETIME() ELSE SentAt END,
-                UpdatedAt=SYSUTCDATETIME()
+                SentAt=CASE WHEN @NextStatus='SENT' THEN SYSDATETIME() ELSE SentAt END,
+                UpdatedAt=SYSDATETIME()
             WHERE ID_PhieuNhapBTP=@OrderID AND ID_TheKhoKienBTP=@PackageID AND DispatchStatus='SENDING'`);
     await refreshAggregate(pool, orderID);
     const next = await packageStatus(pool, orderID, packageID);
@@ -481,7 +481,7 @@ async function markPackageLocated(executor, packageID, locationID) {
     const result = await new sql.Request(executor).input('PackageID', sql.Int, packageID)
         .input('LocationID', sql.Int, locationID).query(`
             UPDATE dbo.CraneWmsInboundPackage SET LocationID=@LocationID,
-                LocatedAt=COALESCE(LocatedAt,SYSUTCDATETIME()),UpdatedAt=SYSUTCDATETIME()
+                LocatedAt=COALESCE(LocatedAt,SYSDATETIME()),UpdatedAt=SYSDATETIME()
             OUTPUT inserted.ID_PhieuNhapBTP
             WHERE ID_TheKhoKienBTP=@PackageID AND DispatchStatus IN ('SENDING','SENT')`);
     return result.recordset[0]?.ID_PhieuNhapBTP || null;
@@ -548,7 +548,7 @@ async function tryFinalize(pool, orderID) {
             SELECT QrStatus FROM dbo.PhieuNhapBTP WITH (UPDLOCK,HOLDLOCK) WHERE ID_PhieuNhapBTP=@OrderID AND TonTai=1`);
         if (lockedState.recordset[0]?.QrStatus) {
             await new sql.Request(tx).input('OrderID', sql.Int, orderID).query(`UPDATE dbo.CraneWmsInbound
-                SET FinalizeStatus='COMPLETE',FinalizeError=NULL,FinalizedAt=COALESCE(FinalizedAt,SYSUTCDATETIME()),UpdatedAt=SYSUTCDATETIME()
+                SET FinalizeStatus='COMPLETE',FinalizeError=NULL,FinalizedAt=COALESCE(FinalizedAt,SYSDATETIME()),UpdatedAt=SYSDATETIME()
                 WHERE ID_PhieuNhapBTP=@OrderID`);
             await tx.commit();
             return { finalized: true, ready: true, status: 'COMPLETE' };
@@ -610,7 +610,7 @@ async function tryFinalize(pool, orderID) {
             }
         }
         await new sql.Request(tx).input('OrderID', sql.Int, orderID).query(`UPDATE dbo.CraneWmsInbound
-            SET FinalizeStatus='COMPLETE',FinalizeError=NULL,FinalizedAt=SYSUTCDATETIME(),UpdatedAt=SYSUTCDATETIME()
+            SET FinalizeStatus='COMPLETE',FinalizeError=NULL,FinalizedAt=SYSDATETIME(),UpdatedAt=SYSDATETIME()
             WHERE ID_PhieuNhapBTP=@OrderID`);
         await tx.commit();
         return { finalized: true, ready: true, status: 'COMPLETE' };
@@ -618,7 +618,7 @@ async function tryFinalize(pool, orderID) {
         try { await tx.rollback(); } catch (_) { /* noop */ }
         await pool.request().input('OrderID', sql.Int, orderID)
             .input('Error', sql.NVarChar(1000), String(error.message || error).slice(0,1000)).query(`UPDATE dbo.CraneWmsInbound
-                SET FinalizeStatus='ERROR',FinalizeError=@Error,UpdatedAt=SYSUTCDATETIME() WHERE ID_PhieuNhapBTP=@OrderID`);
+                SET FinalizeStatus='ERROR',FinalizeError=@Error,UpdatedAt=SYSDATETIME() WHERE ID_PhieuNhapBTP=@OrderID`);
         return { finalized: false, ready: true, status: 'ERROR', error: error.message };
     }
 }
@@ -629,7 +629,7 @@ async function safeTryFinalize(pool, orderID) {
         try {
             await pool.request().input('OrderID', sql.Int, orderID)
                 .input('Error', sql.NVarChar(1000), String(error.message || error).slice(0,1000)).query(`UPDATE dbo.CraneWmsInbound
-                    SET FinalizeStatus='ERROR',FinalizeError=@Error,UpdatedAt=SYSUTCDATETIME() WHERE ID_PhieuNhapBTP=@OrderID`);
+                    SET FinalizeStatus='ERROR',FinalizeError=@Error,UpdatedAt=SYSDATETIME() WHERE ID_PhieuNhapBTP=@OrderID`);
         } catch (_) { /* Preserve the original finalize error. */ }
         return { finalized:false,ready:true,status:'ERROR',error:error.message };
     }

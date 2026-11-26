@@ -111,11 +111,11 @@ async function overview(pool, warehouseID, temporaryLocationID, query) {
           (SELECT COUNT(*) FROM dbo.CraneWmsOutboundDispatch d JOIN dbo.PhieuXuatBTP x ON x.ID_PhieuXuatBTP=d.ID_PhieuXuatBTP
            WHERE x.ID_KhoXuat=@WarehouseID AND d.DispatchStatus IN ('FAILED','REJECTED')) AS failed,
           (SELECT COUNT(*) FROM dbo.CraneWmsInboundPackage p JOIN dbo.CraneWmsInbound i ON i.ID_PhieuNhapBTP=p.ID_PhieuNhapBTP
-           WHERE i.ID_Kho=@WarehouseID AND ((p.DispatchStatus IN ('PENDING','SENDING') AND p.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME()))
-              OR (p.DispatchStatus='SENT' AND p.LocationID IS NULL AND p.SentAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME()))))+
+           WHERE i.ID_Kho=@WarehouseID AND ((p.DispatchStatus IN ('PENDING','SENDING') AND p.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME()))
+              OR (p.DispatchStatus='SENT' AND p.LocationID IS NULL AND p.SentAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME()))))+
           (SELECT COUNT(*) FROM dbo.CraneWmsOutboundPallet p JOIN dbo.CraneWmsOutbound o ON o.ID_PhieuXuatBTP=p.ID_PhieuXuatBTP
            WHERE o.ID_Kho=@WarehouseID AND p.Status IN ('WAITING_WMS','WAITING_RETURN','FAILED_RETRY')
-             AND o.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME())) AS overSla;`);
+             AND o.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME())) AS overSla;`);
     const inventory = result.recordsets[0]?.[0] || {};
     const inbound = result.recordsets[1]?.[0] || {};
     const outbound = result.recordsets[2]?.[0] || {};
@@ -189,38 +189,38 @@ async function alerts(pool, warehouseID, query) {
       ;WITH Alerts AS (
         SELECT 'INBOUND' flow,p.ID_PhieuNhapBTP orderID,n.So_PhieuNhapBTP orderCode,p.PalletID palletID,
           CASE WHEN p.DispatchStatus='FAILED' THEN 'FAILED' ELSE 'OVER_SLA' END alertType,p.DispatchStatus status,
-          p.DispatchError message,p.UpdatedAt updatedAt,DATEDIFF(MINUTE,p.UpdatedAt,SYSUTCDATETIME()) ageMinutes
+          p.DispatchError message,p.UpdatedAt updatedAt,DATEDIFF(MINUTE,p.UpdatedAt,SYSDATETIME()) ageMinutes
         FROM dbo.CraneWmsInboundPackage p JOIN dbo.CraneWmsInbound i ON i.ID_PhieuNhapBTP=p.ID_PhieuNhapBTP
         JOIN dbo.PhieuNhapBTP n ON n.ID_PhieuNhapBTP=p.ID_PhieuNhapBTP WHERE i.ID_Kho=@WarehouseID AND
-          (p.DispatchStatus='FAILED' OR (p.DispatchStatus IN ('PENDING','SENDING') AND p.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME()))
-           OR (p.DispatchStatus='SENT' AND p.LocationID IS NULL AND p.SentAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME())))
+          (p.DispatchStatus='FAILED' OR (p.DispatchStatus IN ('PENDING','SENDING') AND p.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME()))
+           OR (p.DispatchStatus='SENT' AND p.LocationID IS NULL AND p.SentAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME())))
         UNION ALL
         SELECT 'OUTBOUND',x.ID_PhieuXuatBTP,x.So_PhieuXuatBTP,NULL,
           CASE WHEN d.DispatchStatus IN ('FAILED','REJECTED') OR o.Status='FAILED_RETRY' THEN 'FAILED' ELSE 'OVER_SLA' END,
           COALESCE(o.Status,d.DispatchStatus),COALESCE(d.DispatchError,o.DispatchError),COALESCE(o.UpdatedAt,d.UpdatedAt),
-          DATEDIFF(MINUTE,COALESCE(o.UpdatedAt,d.UpdatedAt),SYSUTCDATETIME())
+          DATEDIFF(MINUTE,COALESCE(o.UpdatedAt,d.UpdatedAt),SYSDATETIME())
         FROM dbo.PhieuXuatBTP x LEFT JOIN dbo.CraneWmsOutboundDispatch d ON d.ID_PhieuXuatBTP=x.ID_PhieuXuatBTP
         LEFT JOIN dbo.CraneWmsOutbound o ON o.ID_PhieuXuatBTP=x.ID_PhieuXuatBTP WHERE x.ID_KhoXuat=@WarehouseID AND
           (d.DispatchStatus IN ('FAILED','REJECTED') OR o.Status='FAILED_RETRY' OR
-           (o.Status IN ('WAITING_WMS','WAITING_RETURN') AND o.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME())))
+           (o.Status IN ('WAITING_WMS','WAITING_RETURN') AND o.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME())))
       ) SELECT COUNT(*) total FROM Alerts;
       ;WITH Alerts AS (
         SELECT 'INBOUND' flow,p.ID_PhieuNhapBTP orderID,n.So_PhieuNhapBTP orderCode,p.PalletID palletID,
           CASE WHEN p.DispatchStatus='FAILED' THEN 'FAILED' ELSE 'OVER_SLA' END alertType,p.DispatchStatus status,
-          p.DispatchError message,p.UpdatedAt updatedAt,DATEDIFF(MINUTE,p.UpdatedAt,SYSUTCDATETIME()) ageMinutes
+          p.DispatchError message,p.UpdatedAt updatedAt,DATEDIFF(MINUTE,p.UpdatedAt,SYSDATETIME()) ageMinutes
         FROM dbo.CraneWmsInboundPackage p JOIN dbo.CraneWmsInbound i ON i.ID_PhieuNhapBTP=p.ID_PhieuNhapBTP
         JOIN dbo.PhieuNhapBTP n ON n.ID_PhieuNhapBTP=p.ID_PhieuNhapBTP WHERE i.ID_Kho=@WarehouseID AND
-          (p.DispatchStatus='FAILED' OR (p.DispatchStatus IN ('PENDING','SENDING') AND p.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME()))
-           OR (p.DispatchStatus='SENT' AND p.LocationID IS NULL AND p.SentAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME())))
+          (p.DispatchStatus='FAILED' OR (p.DispatchStatus IN ('PENDING','SENDING') AND p.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME()))
+           OR (p.DispatchStatus='SENT' AND p.LocationID IS NULL AND p.SentAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME())))
         UNION ALL
         SELECT 'OUTBOUND',x.ID_PhieuXuatBTP,x.So_PhieuXuatBTP,NULL,
           CASE WHEN d.DispatchStatus IN ('FAILED','REJECTED') OR o.Status='FAILED_RETRY' THEN 'FAILED' ELSE 'OVER_SLA' END,
           COALESCE(o.Status,d.DispatchStatus),COALESCE(d.DispatchError,o.DispatchError),COALESCE(o.UpdatedAt,d.UpdatedAt),
-          DATEDIFF(MINUTE,COALESCE(o.UpdatedAt,d.UpdatedAt),SYSUTCDATETIME())
+          DATEDIFF(MINUTE,COALESCE(o.UpdatedAt,d.UpdatedAt),SYSDATETIME())
         FROM dbo.PhieuXuatBTP x LEFT JOIN dbo.CraneWmsOutboundDispatch d ON d.ID_PhieuXuatBTP=x.ID_PhieuXuatBTP
         LEFT JOIN dbo.CraneWmsOutbound o ON o.ID_PhieuXuatBTP=x.ID_PhieuXuatBTP WHERE x.ID_KhoXuat=@WarehouseID AND
           (d.DispatchStatus IN ('FAILED','REJECTED') OR o.Status='FAILED_RETRY' OR
-           (o.Status IN ('WAITING_WMS','WAITING_RETURN') AND o.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSUTCDATETIME())))
+           (o.Status IN ('WAITING_WMS','WAITING_RETURN') AND o.UpdatedAt<DATEADD(MINUTE,-@SlaMinutes,SYSDATETIME())))
       ) SELECT *,CASE WHEN alertType='FAILED' THEN N'Lỗi cần xử lý' ELSE N'Chờ quá SLA' END alertLabel
         FROM Alerts ORDER BY CASE WHEN alertType='FAILED' THEN 0 ELSE 1 END,updatedAt DESC
         OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY;`);

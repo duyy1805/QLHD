@@ -249,7 +249,7 @@ async function confirm(pool, body, isTest = false) {
         if (existingOrder) await orderWrite.query(`
                 UPDATE dbo.CraneWmsOutbound SET ID_Kho=@Warehouse,OrderCode=@Code,Status=@Status,
                     DispatchStatus='WMS_CONFIRMED',RequestJson=@Payload,CallbackJson=@Callback,
-                    UpdatedAt=SYSUTCDATETIME() WHERE ID_PhieuXuatBTP=@ID`);
+                    UpdatedAt=SYSDATETIME() WHERE ID_PhieuXuatBTP=@ID`);
         else await orderWrite.query(`
                 INSERT dbo.CraneWmsOutbound (ID_PhieuXuatBTP,ID_Kho,OrderCode,Status,DispatchStatus,RequestJson,CallbackJson)
                 VALUES (@ID,@Warehouse,@Code,@Status,'WMS_CONFIRMED',@Payload,@Callback)`);

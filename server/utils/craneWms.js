@@ -220,7 +220,7 @@ async function confirmCraneOutbound(pool, orderID, picks) {
 async function dispatchMock(pool, orderID) {
     const result = await pool.request().input('OrderID', sql.Int, orderID)
         .query(`UPDATE dbo.CraneWmsOutbound SET DispatchStatus='MOCKED', DispatchAttempts=DispatchAttempts+1,
-                DispatchError=NULL, UpdatedAt=SYSUTCDATETIME()
+                DispatchError=NULL, UpdatedAt=SYSDATETIME()
                 OUTPUT inserted.RequestJson, inserted.DispatchStatus
                 WHERE ID_PhieuXuatBTP=@OrderID AND DispatchStatus IN ('PENDING','FAILED')`);
     return result.recordset[0] || null;

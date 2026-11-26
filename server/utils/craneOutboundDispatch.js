@@ -163,12 +163,12 @@ async function dispatch(pool, id, warehouseID, post = axios.post, requestedSkipL
                     (DispatchStatus='FAILED' AND ISNULL(RequestJson,'')<>@Payload) THEN 1 ELSE 0 END,
               DispatchError=NULL,
               RequestJson=CASE WHEN DispatchStatus IN ('REJECTED','FAILED') THEN @Payload ELSE COALESCE(RequestJson,@Payload) END,
-              UpdatedAt=SYSUTCDATETIME()
+              UpdatedAt=SYSDATETIME()
           OUTPUT inserted.DispatchAttempts AS ClaimAttempt, inserted.Revision AS ClaimRevision
           WHERE ID_PhieuXuatBTP=@ID AND
             ((DispatchStatus IN ('REJECTED','FAILED')) OR
              ((RequestJson=@Payload OR (RequestJson IS NULL AND DispatchStatus='FAILED')) AND
-              (DispatchStatus='FAILED' OR (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSUTCDATETIME())))));
+              (DispatchStatus='FAILED' OR (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSDATETIME())))));
           IF @@ROWCOUNT=0 AND NOT EXISTS(
               SELECT 1 FROM dbo.CraneWmsOutboundDispatch WITH (UPDLOCK, HOLDLOCK) WHERE ID_PhieuXuatBTP=@ID)
           BEGIN
@@ -211,7 +211,7 @@ async function dispatch(pool, id, warehouseID, post = axios.post, requestedSkipL
         .input('State', sql.VarChar(12), errorMessage ? 'FAILED' : 'SENT')
         .input('Attempt', sql.Int, claim.ClaimAttempt)
         .query(`UPDATE dbo.CraneWmsOutboundDispatch SET DispatchStatus=@State,DispatchError=@Error,
-            UpdatedAt=SYSUTCDATETIME() WHERE ID_PhieuXuatBTP=@ID AND DispatchStatus='SENDING'
+            UpdatedAt=SYSDATETIME() WHERE ID_PhieuXuatBTP=@ID AND DispatchStatus='SENDING'
             AND DispatchAttempts=@Attempt`);
     return { dispatch: await status(pool, id), error: errorMessage, status: errorMessage ? 502 : 200 };
 }
@@ -225,7 +225,7 @@ async function rejectInsufficientStock(pool, body) {
     const reason = String(body.message || 'WMS từ chối: không đủ tồn kho').slice(0, 1000);
     const result = await pool.request().input('ID', sql.Int, id)
         .input('Reason', sql.NVarChar(1000), reason)
-        .query(`UPDATE d SET DispatchStatus='REJECTED',DispatchError=@Reason,UpdatedAt=SYSUTCDATETIME()
+        .query(`UPDATE d SET DispatchStatus='REJECTED',DispatchError=@Reason,UpdatedAt=SYSDATETIME()
                 OUTPUT inserted.ID_PhieuXuatBTP
                 FROM dbo.CraneWmsOutboundDispatch d
                 JOIN dbo.PhieuXuatBTP p ON p.ID_PhieuXuatBTP=d.ID_PhieuXuatBTP
