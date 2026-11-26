@@ -69,7 +69,9 @@ async function readPackages(pool, { qrCode, packageIds, warehouseId }) {
       GROUP BY x.ID_TheKhoKienBTP_ChiTiet
     )
     SELECT k.ID_TheKhoKienBTP idTheKhoKienBTP,k.QRCode qrCode,k.ID_ViTriKho idViTriKho,
-      v.MaViTriKho maViTriKho,v.ID_Kho idKho,wh.Ten_Kho tenKho,
+      v.MaViTriKho maViTriKho,
+      CASE WHEN k.ID_ViTriKho=0 THEN pn.ID_KhoNhap ELSE v.ID_Kho END idKho,
+      wh.Ten_Kho tenKho,
       d.ID_TheKhoKienBTP_ChiTiet idTheKhoKienBTPChiTiet,d.ItemCode itemCode,d.Ten_SanPham productName,
       CONVERT(decimal(18,2),d.SoLuong-ISNULL(pe.quantity,0)) quantity,
       d.ID_DonHang idDonHang,dh.Ma_DonHang maDonHang,dh.ID_KhachHang idKhachHang,
@@ -77,14 +79,16 @@ async function readPackages(pool, { qrCode, packageIds, warehouseId }) {
       lot.So_LoSanXuat soLoSanXuat,d.ID_DonHang_SanPham idDonHangSanPham,
       d.ID_QuyTrinhSanXuat idQuyTrinhSanXuat,d.DauTuan weekMark
     FROM dbo.TheKhoKienBTP k
-    JOIN dbo.DM_Kho_ViTri v ON v.ID_ViTriKho=k.ID_ViTriKho
-    JOIN dbo.DM_Kho wh ON wh.ID_Kho=v.ID_Kho
+    LEFT JOIN dbo.DM_Kho_ViTri v ON v.ID_ViTriKho=k.ID_ViTriKho
+    LEFT JOIN dbo.PhieuNhapBTP pn ON pn.ID_PhieuNhapBTP=k.ID_PhieuNhapBTP AND ISNULL(pn.TonTai,1)=1
+    JOIN dbo.DM_Kho wh ON wh.ID_Kho=CASE WHEN k.ID_ViTriKho=0 THEN pn.ID_KhoNhap ELSE v.ID_Kho END
     JOIN dbo.TheKhoKienBTP_ChiTiet d ON d.ID_TheKhoKienBTP=k.ID_TheKhoKienBTP AND ISNULL(d.TonTai,1)=1
     LEFT JOIN PriorExport pe ON pe.ID_TheKhoKienBTP_ChiTiet=d.ID_TheKhoKienBTP_ChiTiet
     LEFT JOIN dbo.DonHang dh ON dh.ID_DonHang=d.ID_DonHang
     LEFT JOIN dbo.DonHang_LoSanXuat lot ON lot.ID_DonHang_LoSanXuat=d.ID_DonHang_LoSanXuat
-    WHERE ${filter} AND ISNULL(k.TonTai,1)=1 AND (@WarehouseID IS NULL OR v.ID_Kho=@WarehouseID)
-      AND ISNULL(v.TonTai,1)=1 AND ISNULL(v.SuDung,1)=1
+    WHERE ${filter} AND ISNULL(k.TonTai,1)=1
+      AND (@WarehouseID IS NULL OR CASE WHEN k.ID_ViTriKho=0 THEN pn.ID_KhoNhap ELSE v.ID_Kho END=@WarehouseID)
+      AND (k.ID_ViTriKho=0 OR (ISNULL(v.TonTai,1)=1 AND ISNULL(v.SuDung,1)=1))
       AND NULLIF(LTRIM(RTRIM(k.QRCode)),N'') IS NOT NULL
       AND d.SoLuong-ISNULL(pe.quantity,0)>0
     ORDER BY k.ID_TheKhoKienBTP,d.ID_TheKhoKienBTP_ChiTiet;
