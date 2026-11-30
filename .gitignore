@@ -20,6 +20,8 @@ QuanLyTaiLieu/.vercel/
 *.env
 server/client_secret_*.json
 server/qlvb-501001-debed95641da.json
+server/scripts
+server/test
 
 node_modules
 .next
@@ -30,5 +32,6 @@ logs
 *.bak
 *.zip
 *.sql
+!server/migrations/20261111_invoice_dashboard_view_all_permission.sql
 
 

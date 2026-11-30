@@ -10,7 +10,7 @@
 @wmsBaseUrl = https://z76-local.vercel.app/api/share
 
 # App kho cầu trục gọi PUT này khi xác nhận nhập. Đổi sang khotm để dùng DB chính.
-@khoTmBaseUrl = http://localhost:5000/khotmtest
+@khoTmBaseUrl = http://localhost:5000/khotm
 
 # Dữ liệu test
 @inboundOrderId = 256996
@@ -1909,3 +1909,38 @@ Accept: application/json
 ### R10 - Tìm vị trí bằng QR hoặc mã vị trí
 GET {{khoTmBaseUrl}}/btp/cau-truc/reports/inventory/location?qrCode=A-1-1-02
 Accept: application/json
+
+
+@baseUrl = https://nodeapi.z76.vn/khotm
+@token = PASTE_TOKEN_VAO_DAY
+
+### Test danh sách vị trí kho cầu trục
+GET {{baseUrl}}/btp/cau-truc/reports/inventory?aisle=&itemCode=&lot=
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### Danh sách dãy kho cầu trục
+GET {{baseUrl}}/btp/cau-truc/reports/inventory/aisles
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### Tồn kho toàn bộ
+GET {{baseUrl}}/btp/cau-truc/reports/inventory?aisle=&itemCode=&lot=
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### Lọc theo dãy
+GET {{baseUrl}}/btp/cau-truc/reports/inventory?aisle=A&itemCode=&lot=
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### Lọc theo ItemCode
+GET {{baseUrl}}/btp/cau-truc/reports/inventory?aisle=&itemCode=00566550&lot=
+Accept: application/json
+Authorization: Bearer {{token}}

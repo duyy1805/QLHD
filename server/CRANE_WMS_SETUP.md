@@ -39,7 +39,7 @@ Sau khi lưu thành công, bộ gửi mock lưu `RequestJson` và đặt `Dispat
 
 ### 2. WMS xác nhận kết quả xuất
 
-WMS gửi `POST /erp/wms/outbound-callback` với ID/mã phiếu, trạng thái, mã hàng, dấu tuần, QR kiện và số thực xuất. ERP đối chiếu các thông tin này với phiếu và các kiện đã chọn.
+WMS gửi `POST /erp/wms/outbound-callback` với ID/mã phiếu, trạng thái, mã hàng, dấu tuần, QR kiện và số thực xuất. ERP đối chiếu các thông tin này với phiếu và các kiện đã chọn. WMS có thể callback một lần cho toàn bộ pallet hoặc callback tăng dần từng pallet. Mỗi pallet được ghi ERP đúng một lần; pallet cùng đơn hàng/quy trình được cộng vào phiếu xuất, kế hoạch và lệnh đã tạo, còn nhóm khác tạo bộ chứng từ riêng. Khi tổng pallet đã callback đủ số lượng yêu cầu, trạng thái chuyển từ `SENT`/`ERP_PARTIAL` sang `COMPLETED`/`ERP_POSTED`.
 
 | Kết quả WMS | ERP xử lý | Trạng thái |
 | --- | --- | --- |

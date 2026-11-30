@@ -33,8 +33,16 @@ function buildPayload(header, rows) {
         if (!/^\d{4}$/.test(Lot)) {
             throw new Error(`Dấu tuần ${Lot} không hợp lệ; WMS yêu cầu đúng 4 chữ số theo dạng YYWW`);
         }
-        if (!pallets.has(palletID)) pallets.set(palletID, { palletID, date: palletDate, items: [] });
-        pallets.get(palletID).items.push({ itemCode, itemName, Lot, quantity });
+        if (!pallets.has(palletID)) {
+            pallets.set(palletID, { palletID, date: palletDate, items: new Map() });
+        }
+        // ERP retains one detail row per production plan/order source. WMS does
+        // not receive those source keys, so send one total per pallet/item/lot.
+        const pallet = pallets.get(palletID);
+        const itemKey = JSON.stringify([itemCode, itemName, Lot]);
+        const existing = pallet.items.get(itemKey);
+        if (existing) existing.quantity += quantity;
+        else pallet.items.set(itemKey, { itemCode, itemName, Lot, quantity });
     }
     if (!header.So_PhieuNhapBTP || !pallets.size) {
         throw new Error('Phiếu nhập cầu trục thiếu mã phiếu hoặc kiện để gửi WMS');
@@ -43,7 +51,11 @@ function buildPayload(header, rows) {
         orderID: String(header.ID_PhieuNhapBTP),
         orderCode: String(header.So_PhieuNhapBTP),
         orderType: 'INBOUND',
-        pallets: [...pallets.values()],
+        pallets: [...pallets.values()].map(({ palletID, date, items }) => ({
+            palletID,
+            date,
+            items: [...items.values()],
+        })),
     };
 }
 
