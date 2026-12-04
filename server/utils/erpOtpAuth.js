@@ -453,7 +453,7 @@ async function erpOtpLogin(req, res) {
             authLog('error', 'otp_email_missing', { ...logContext, userId: effectiveUserId });
             return res.status(503).json({ message: 'Tài khoản chưa được cấu hình email nhận OTP.', requestId });
         }
-        if (deliveryChannel !== 'Telegram' && await isTrustedDevice(pool, req, effectiveUserId, logContext)) {
+        if (await isTrustedDevice(pool, req, effectiveUserId, logContext)) {
             authLog('info', 'trusted_device_accepted', { ...logContext, userId: effectiveUserId });
             return res.json({ ...loginData, status: 'authenticated', requestId });
         }
@@ -582,7 +582,7 @@ async function verifyOtp(req, res) {
             `);
         if (!consumed.recordset.length) return res.status(409).json({ message: 'Mã OTP đã được sử dụng.' });
 
-        if (challenge.DeliveryChannel !== 'Telegram' && req.body?.trustDevice === true) {
+        if (req.body?.trustDevice === true) {
             const rawToken = crypto.randomBytes(32).toString('base64url');
             await pool.request()
                 .input('Id', sql.UniqueIdentifier, crypto.randomUUID())
