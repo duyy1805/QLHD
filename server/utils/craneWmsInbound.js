@@ -284,7 +284,9 @@ async function dispatch(pool, orderID, post = axios.post) {
         .query(`UPDATE dbo.CraneWmsInbound SET DispatchStatus='SENDING',
                     DispatchAttempts=DispatchAttempts+1, DispatchError=NULL, UpdatedAt=SYSDATETIME()
                 OUTPUT inserted.RequestJson
-                WHERE ID_PhieuNhapBTP=@OrderID AND
+                WHERE ID_PhieuNhapBTP=@OrderID
+                      AND NOT EXISTS (SELECT 1 FROM dbo.CraneWmsInboundPackage
+                                      WHERE ID_PhieuNhapBTP=@OrderID) AND
                       (DispatchStatus IN ('PENDING','FAILED') OR
                        (DispatchStatus='SENDING' AND UpdatedAt<DATEADD(MINUTE,-5,SYSDATETIME())))`);
     if (!claimed.recordset.length) return status(pool, orderID);
@@ -825,10 +827,19 @@ async function saveActualImportQuantities(pool, orderID, warehouseID) {
 async function decorateImportDetail(pool, response, orderID) {
     const inbound = await statusWithPackages(pool, orderID);
     if (!inbound) return response;
+    const originalQuantities = await pool.request().input('OrderID', sql.Int, orderID).query(`
+        SELECT d.ID_TheKhoKienBTP_ChiTiet, d.SoLuong
+        FROM dbo.TheKhoKienBTP_ChiTiet d
+        JOIN dbo.TheKhoKienBTP k ON k.ID_TheKhoKienBTP=d.ID_TheKhoKienBTP
+        WHERE k.ID_PhieuNhapBTP=@OrderID AND k.TonTai=1 AND d.TonTai=1`);
+    const quantityByDetail = new Map(originalQuantities.recordset.map(row =>
+        [Number(row.ID_TheKhoKienBTP_ChiTiet), Number(row.SoLuong)]));
     const byPackage = new Map((inbound.packages || []).map(item => [Number(item.ID_TheKhoKienBTP), item]));
     response.kiens = (response.kiens || []).map(item => {
         const wms = byPackage.get(Number(item.idTheKhoKienBTP));
-        return { ...item, wmsInbound: wms || null, wmsLocked: Boolean(wms),
+        const bTPs = (item.bTPs || []).map(detail => ({ ...detail,
+            soLuongNhap: quantityByDetail.get(Number(detail.idTheKhoKienBTPChiTiet)) ?? Number(detail.soLuongTon) }));
+        return { ...item, bTPs, wmsInbound: wms || null, wmsLocked: Boolean(wms),
             wmsLocationPending: Boolean(wms && !wms.LocationID) };
     });
     response.wmsInbound = inbound;

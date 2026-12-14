@@ -6,6 +6,7 @@ const sql = require('mssql');
 const checkApiKey = require('../../middleware/apiKey');
 const craneWms = require('../../utils/craneWms');
 const craneWmsInbound = require('../../utils/craneWmsInbound');
+const { cancelInboundPackage } = require('../../utils/craneWmsInboundCancel');
 const XLSX = require('xlsx');
 
 function normalizeLocationReference(source) {
@@ -663,6 +664,35 @@ router.get('/wms/locations', checkApiKey, async (_req, res) => {
             success: false,
             message: 'Internal Server Error'
         });
+    }
+});
+
+/** WMS đã hủy kiện nhập lỗi; ERP giải phóng QR để quét lại trên phiếu hợp lệ. */
+router.post('/wms/inbound-cancel', checkApiKey, async (req, res) => {
+    const receivedAt = new Date();
+    const body = req.body || {};
+    const orderCode = typeof body.orderCode === 'string' ? body.orderCode.trim() : '';
+    const palletID = typeof body.palletID === 'string' ? body.palletID.trim() : '';
+    const eventID = body.eventID == null ? null
+        : typeof body.eventID === 'string' ? body.eventID.trim() || null : '';
+    if (!orderCode || orderCode.length > 255 || !palletID || palletID.length > 255 ||
+        (eventID !== null && (!eventID || eventID.length > 255))) {
+        return res.status(400).json({ success: false, message: 'Số phiếu, QR hoặc eventID không hợp lệ' });
+    }
+    try {
+        const warehouseID = options.isTest ? craneWmsInbound.TEST_WAREHOUSE_ID
+            : craneWms.getCraneConfig()?.warehouseID;
+        if (!warehouseID) return res.status(503).json({ success: false, message: 'Kho cầu trục chưa được cấu hình' });
+        const result = await cancelInboundPackage(await tagpoolPromise, {
+            orderCode, palletID, eventID, warehouseID, requestBody: body, receivedAt,
+        });
+        return res.status(result.statusCode).json({
+            success: result.success, deleted: result.deleted,
+            orderCode: result.orderCode, palletID: result.palletID, message: result.message,
+        });
+    } catch (error) {
+        console.error('[POST /wms/inbound-cancel] error:', error);
+        return res.status(500).json({ success: false, message: 'Internal Server Error' });
     }
 });
 
