@@ -1011,11 +1011,33 @@ router.post('/wms/location-callback', checkApiKey, async (req, res) => {
             const usedNewPallet = await new sql.Request(transaction)
                 .input('NewPalletID', sql.NVarChar(255), newPalletID)
                 .input('PackageID', sql.Int, cycle.ID_TheKhoKienBTP)
-                .query(`SELECT TOP (1) ID_TheKhoKienBTP
+                .query(`SELECT ID_TheKhoKienBTP
                         FROM dbo.TheKhoKienBTP WITH (UPDLOCK, HOLDLOCK)
                         WHERE QRCode=@NewPalletID AND TonTai=1 AND ID_TheKhoKienBTP<>@PackageID`);
-            if (usedNewPallet.recordset.length)
-                throw craneWms.craneError(409, 'QR mới đã được sử dụng bởi kiện khác');
+            for (const used of usedNewPallet.recordset) {
+                const exhausted = await new sql.Request(transaction)
+                    .input('PackageID', sql.Int, used.ID_TheKhoKienBTP)
+                    .input('OrderID', sql.Int, resolvedOrderID)
+                    .query(`SELECT CASE WHEN EXISTS (
+                            SELECT 1 FROM dbo.CraneWmsOutboundPallet p WITH (UPDLOCK, HOLDLOCK)
+                            WHERE p.ID_TheKhoKienBTP=@PackageID AND p.ID_PhieuXuatBTP=@OrderID
+                              AND p.Status='EXPORTED_FULL'
+                        ) AND NOT EXISTS (
+                            SELECT 1 FROM dbo.TheKhoKienBTP_ChiTiet d WITH (UPDLOCK, HOLDLOCK)
+                            OUTER APPLY (SELECT SUM(x.SoLuong_XuatKho) Exported
+                                FROM dbo.PhieuXuatBTP_ChiTiet_TheKhoKien x WITH (UPDLOCK, HOLDLOCK)
+                                WHERE x.ID_TheKhoKienBTP_ChiTiet=d.ID_TheKhoKienBTP_ChiTiet) x
+                            WHERE d.ID_TheKhoKienBTP=@PackageID AND d.TonTai=1
+                              AND d.SoLuong-ISNULL(x.Exported,0)>0
+                        ) THEN 1 ELSE 0 END AS CanReuse`);
+                if (!exhausted.recordset[0]?.CanReuse)
+                    throw craneWms.craneError(409, 'QR mới đã được sử dụng bởi kiện khác');
+                await new sql.Request(transaction)
+                    .input('PackageID', sql.Int, used.ID_TheKhoKienBTP)
+                    .input('NewPalletID', sql.NVarChar(255), newPalletID)
+                    .query(`UPDATE dbo.TheKhoKienBTP SET QRCode=NULL
+                            WHERE ID_TheKhoKienBTP=@PackageID AND QRCode=@NewPalletID AND TonTai=1`);
+            }
             const current = await new sql.Request(transaction)
                 .input('PackageID', sql.Int, cycle.ID_TheKhoKienBTP)
                 .query('SELECT ID_ViTriKho, QRCode FROM dbo.TheKhoKienBTP WITH (UPDLOCK, HOLDLOCK) WHERE ID_TheKhoKienBTP=@PackageID AND TonTai=1');
